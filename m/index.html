@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Alerte – Emergency medical info</title>
+<!--
+  Emergency medical card opened from the QR code on an Alerte lock-screen wallpaper.
+  Source of truth: Alerty repo web/medical-card/index.html → published at https://alerte-app.github.io/m/
+  The data is in the URL fragment (#...), which browsers never send to the server. Nothing is loaded
+  from elsewhere and nothing is stored. Values are inserted with textContent only (never as HTML).
+  Preset lists below MUST match ALLERGY_PRESETS / CONDITION_PRESETS in src/lib/medicalProfile.ts (append only).
+-->
+<style>
+  :root { color-scheme: light; --red:#d93025; --ink:#12161b; --muted:#5b6573; --line:#eceff3; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Geeza Pro", "Noto Sans Arabic", -apple-system, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; color: var(--ink); min-height: 100vh; padding: max(16px, env(safe-area-inset-top)) 16px 32px; }
+  main { max-width: 480px; margin: 0 auto; }
+  .card { background: #fff; border-radius: 24px; box-shadow: 0 8px 30px rgba(0,0,0,.08); overflow: hidden; }
+  .head { background: var(--red); color: #fff; padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .head h1 { font-size: 21px; line-height: 1.3; }
+  .head small { display: block; font-size: 12px; opacity: .85; font-weight: 600; }
+  .blood { background: #fff; color: var(--red); border-radius: 16px; padding: 6px 14px; text-align: center; direction: ltr; min-width: 84px; }
+  .blood b { display: block; font-size: 32px; line-height: 1.1; }
+  .blood span { font-size: 11px; font-weight: 700; }
+  .body { padding: 18px 20px 8px; }
+  .name { font-size: 24px; font-weight: 800; }
+  .age { color: var(--muted); font-size: 15px; margin-top: 2px; }
+  .row { border-top: 1px solid var(--line); padding: 14px 0; }
+  .row:first-of-type { margin-top: 12px; }
+  .label { font-size: 13px; color: var(--muted); font-weight: 700; }
+  .label i { font-style: normal; font-weight: 500; opacity: .8; }
+  .value { font-size: 19px; font-weight: 700; margin-top: 4px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .value.alert { color: var(--red); }
+  .actions { display: grid; gap: 10px; padding: 8px 20px 20px; }
+  a.btn { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; border-radius: 16px; padding: 15px; font-size: 18px; font-weight: 800; }
+  a.call { background: #1f9d55; color: #fff; }
+  a.amb { background: #fff; color: var(--red); border: 2px solid var(--red); }
+  .phone { direction: ltr; unicode-bidi: isolate; }
+  .note { color: var(--muted); font-size: 12.5px; line-height: 1.6; text-align: center; margin-top: 16px; padding: 0 8px; }
+  .error { background: #fff; border-radius: 20px; padding: 24px; text-align: center; line-height: 1.7; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div id="card" class="card" hidden>
+    <div class="head">
+      <div><h1 id="title"></h1><small id="subtitle"></small></div>
+      <div id="blood" class="blood" hidden><b id="bloodValue"></b><span id="bloodLabel"></span></div>
+    </div>
+    <div class="body">
+      <div id="name" class="name" hidden></div>
+      <div id="age" class="age" hidden></div>
+      <div id="rows"></div>
+    </div>
+    <div class="actions">
+      <a id="call" class="btn call" hidden></a>
+      <a id="amb" class="btn amb" href="tel:123"></a>
+    </div>
+  </div>
+  <p id="note" class="note"></p>
+  <div id="error" class="error" hidden></div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var ALLERGIES = [
+    ['بنسلين', 'Penicillin'], ['أسبرين', 'Aspirin'], ['سلفا', 'Sulfa'], ['مسكنات (بروفين وغيره)', 'Painkillers (ibuprofen etc.)'],
+    ['فول سوداني', 'Peanuts'], ['بيض', 'Eggs'], ['أكل بحري', 'Seafood'], ['لاتكس', 'Latex']
+  ];
+  var CONDITIONS = [
+    ['سكر', 'Diabetes'], ['ضغط', 'High blood pressure'], ['قلب', 'Heart disease'], ['ربو', 'Asthma'], ['صرع', 'Epilepsy'], ['كلى', 'Kidney disease']
+  ];
+  var T = {
+    ar: {
+      title: 'بيانات طبية للطوارئ', other: 'Emergency medical info', blood: 'فصيلة الدم',
+      age: function (n) { return n + ' سنة'; },
+      allergies: ['حساسية', 'Allergies'], conditions: ['أمراض مزمنة', 'Conditions'], meds: ['أدوية', 'Medicines'], notes: ['ملاحظات', 'Notes'],
+      contact: ['يتصل بمين في الطوارئ', 'Emergency contact'],
+      call: function (n) { return 'اتصل بـ ' + n; }, callNumber: 'اتصل بالرقم', amb: 'اتصل بالإسعاف 123',
+      note: 'البيانات دي كتبها صاحب الموبايل بنفسه ومحدش راجعها. مش متخزنة على أي سيرفر، كلها جوه الكود. · Alerte',
+      error: 'الكود ده مش كامل أو اتغيّر. جرّب تصوّره تاني من شاشة الموبايل.'
+    },
+    en: {
+      title: 'Emergency medical info', other: 'بيانات طبية للطوارئ', blood: 'Blood type',
+      age: function (n) { return n + ' years old'; },
+      allergies: ['Allergies', 'حساسية'], conditions: ['Conditions', 'أمراض مزمنة'], meds: ['Medicines', 'أدوية'], notes: ['Notes', 'ملاحظات'],
+      contact: ['Emergency contact', 'يتصل بمين في الطوارئ'],
+      call: function (n) { return 'Call ' + n; }, callNumber: 'Call the number', amb: 'Call ambulance (Egypt 123)',
+      note: 'Entered by the phone owner and not checked by anyone. Not stored on any server; everything is inside the code. · Alerte',
+      error: 'This code is incomplete or was changed. Try scanning it again from the phone screen.'
+    }
+  };
+  function $(id) { return document.getElementById(id); }
+  function show(el, text) { el.textContent = text; el.hidden = false; }
+  function str(v, max) { return typeof v === 'string' ? v.slice(0, max) : ''; }
+
+  function decode(hash) {
+    var b64 = hash.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    var binary = atob(b64);
+    var bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    var data = JSON.parse(new TextDecoder().decode(bytes));
+    if (!data || typeof data !== 'object' || data.v !== 1) throw new Error('bad');
+    return data;
+  }
+
+  function items(list, presets, langIndex) {
+    if (!Array.isArray(list)) return '';
+    return list.slice(0, 20).map(function (item) {
+      if (typeof item === 'number' && presets[item]) return presets[item][langIndex];
+      return str(item, 40);
+    }).filter(Boolean).join(langIndex === 0 ? '، ' : ', ');
+  }
+
+  function addRow(labels, value, isAlert) {
+    if (!value) return;
+    var row = document.createElement('div');
+    row.className = 'row';
+    var label = document.createElement('div');
+    label.className = 'label';
+    label.textContent = labels[0] + ' ';
+    var sub = document.createElement('i');
+    sub.textContent = '· ' + labels[1];
+    label.appendChild(sub);
+    var val = document.createElement('div');
+    val.className = 'value' + (isAlert ? ' alert' : '');
+    val.textContent = value;
+    row.appendChild(label);
+    row.appendChild(val);
+    $('rows').appendChild(row);
+  }
+
+  var lang = 'ar';
+  var data = null;
+  try {
+    data = decode(location.hash.slice(1));
+    lang = data.l === 'en' ? 'en' : 'ar';
+  } catch (e) {
+    data = null;
+  }
+  var t = T[lang];
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+
+  if (!data) {
+    show($('error'), T.ar.error + '\n\n' + T.en.error);
+    $('error').style.whiteSpace = 'pre-line';
+    return;
+  }
+  var li = lang === 'ar' ? 0 : 1;
+  $('title').textContent = t.title;
+  $('subtitle').textContent = t.other;
+  var blood = str(data.b, 3);
+  if (/^(A|B|AB|O)[+-]$/.test(blood)) {
+    $('bloodValue').textContent = blood;
+    $('bloodLabel').textContent = t.blood;
+    $('blood').hidden = false;
+  }
+  var name = str(data.n, 80);
+  if (name) show($('name'), name);
+  var year = Number(data.y);
+  var now = new Date().getFullYear();
+  if (year >= 1900 && year <= now) show($('age'), t.age(now - year) + ' (' + year + ')');
+  addRow(t.allergies, items(data.a, ALLERGIES, li), true);
+  addRow(t.conditions, items(data.c, CONDITIONS, li), false);
+  addRow(t.meds, str(data.m, 300), false);
+  addRow(t.notes, str(data.o, 300), false);
+  var contactName = str(data.cn, 60);
+  var phone = str(data.cp, 20);
+  var dial = phone.replace(/[^0-9+]/g, '');
+  if (contactName || phone) {
+    addRow(t.contact, [contactName, phone ? '⁦' + phone + '⁩' : ''].filter(Boolean).join('  '), false);
+  }
+  if (dial.length >= 3) {
+    var call = $('call');
+    call.href = 'tel:' + dial;
+    show(call, contactName ? t.call(contactName) : t.callNumber);
+  }
+  $('amb').textContent = t.amb;
+  $('note').textContent = t.note;
+  $('card').hidden = false;
+  document.title = t.title + ' – Alerte';
+})();
+</script>
+</body>
+</html>
