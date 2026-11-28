@@ -57,8 +57,7 @@
       <div id="age" class="age" hidden></div>
       <div id="rows"></div>
     </div>
-    <div class="actions">
-      <a id="call" class="btn call" hidden></a>
+    <div id="actions" class="actions">
       <a id="amb" class="btn amb" href="tel:123"></a>
     </div>
   </div>
@@ -80,7 +79,7 @@
       title: 'بيانات طبية للطوارئ', other: 'Emergency medical info', blood: 'فصيلة الدم',
       age: function (n) { return n + ' سنة'; },
       allergies: ['حساسية', 'Allergies'], conditions: ['أمراض مزمنة', 'Conditions'], meds: ['أدوية', 'Medicines'], notes: ['ملاحظات', 'Notes'],
-      contact: ['يتصل بمين في الطوارئ', 'Emergency contact'],
+      contact: ['عيلته في الطوارئ', 'Emergency contacts'],
       call: function (n) { return 'اتصل بـ ' + n; }, callNumber: 'اتصل بالرقم', amb: 'اتصل بالإسعاف 123',
       note: 'البيانات دي كتبها صاحب الموبايل بنفسه ومحدش راجعها. · Alerte',
       error: 'الكود ده مش كامل أو اتغيّر. جرّب تصوّره تاني من شاشة الموبايل.'
@@ -89,7 +88,7 @@
       title: 'Emergency medical info', other: 'بيانات طبية للطوارئ', blood: 'Blood type',
       age: function (n) { return n + ' years old'; },
       allergies: ['Allergies', 'حساسية'], conditions: ['Conditions', 'أمراض مزمنة'], meds: ['Medicines', 'أدوية'], notes: ['Notes', 'ملاحظات'],
-      contact: ['Emergency contact', 'يتصل بمين في الطوارئ'],
+      contact: ['Emergency contacts', 'عيلته في الطوارئ'],
       call: function (n) { return 'Call ' + n; }, callNumber: 'Call the number', amb: 'Call ambulance (Egypt 123)',
       note: 'Entered by the phone owner and not checked by anyone. · Alerte',
       error: 'This code is incomplete or was changed. Try scanning it again from the phone screen.'
@@ -171,17 +170,29 @@
   addRow(t.conditions, items(data.c, CONDITIONS, li), false);
   addRow(t.meds, str(data.m, 300), false);
   addRow(t.notes, str(data.o, 300), false);
-  var contactName = str(data.cn, 60);
-  var phone = str(data.cp, 20);
-  var dial = phone.replace(/[^0-9+]/g, '');
-  if (contactName || phone) {
-    addRow(t.contact, [contactName, phone ? '⁦' + phone + '⁩' : ''].filter(Boolean).join('  '), false);
+  // Family contacts: f = [[name, phone], ...] (v1 also allowed a single cn/cp pair).
+  var family = [];
+  if (Array.isArray(data.f)) {
+    data.f.slice(0, 3).forEach(function (pair) {
+      if (Array.isArray(pair)) family.push({ name: str(pair[0], 60), phone: str(pair[1], 20) });
+    });
+  } else if (data.cp) {
+    family.push({ name: str(data.cn, 60), phone: str(data.cp, 20) });
   }
-  if (dial.length >= 3) {
-    var call = $('call');
-    call.href = 'tel:' + dial;
-    show(call, contactName ? t.call(contactName) : t.callNumber);
+  family = family.filter(function (person) { return person.phone.replace(/[^0-9]/g, '').length >= 3; });
+  if (family.length) {
+    addRow(t.contact, family.map(function (person) {
+      return (person.name ? person.name + '  ' : '') + '\u2066' + person.phone + '\u2069';
+    }).join('\n'), false);
   }
+  var actions = $('actions');
+  family.forEach(function (person) {
+    var a = document.createElement('a');
+    a.className = 'btn call';
+    a.href = 'tel:' + person.phone.replace(/[^0-9+]/g, '');
+    a.textContent = person.name ? t.call(person.name) : t.callNumber;
+    actions.insertBefore(a, $('amb'));
+  });
   $('amb').textContent = t.amb;
   $('note').textContent = t.note;
   $('card').hidden = false;
