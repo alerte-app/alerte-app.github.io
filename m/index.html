@@ -78,6 +78,7 @@
     ar: {
       title: 'بيانات طبية للطوارئ', other: 'Emergency medical info', blood: 'فصيلة الدم',
       age: function (n) { return n + ' سنة'; },
+      sex: { m: 'ذكر', f: 'أنثى' },
       allergies: ['حساسية', 'Allergies'], conditions: ['أمراض مزمنة', 'Conditions'], meds: ['أدوية', 'Medicines'], notes: ['ملاحظات', 'Notes'],
       contact: ['عيلته في الطوارئ', 'Emergency contacts'],
       call: function (n) { return 'اتصل بـ ' + n; }, callNumber: 'اتصل بالرقم', amb: 'اتصل بالإسعاف 123',
@@ -87,6 +88,7 @@
     en: {
       title: 'Emergency medical info', other: 'بيانات طبية للطوارئ', blood: 'Blood type',
       age: function (n) { return n + ' years old'; },
+      sex: { m: 'Male', f: 'Female' },
       allergies: ['Allergies', 'حساسية'], conditions: ['Conditions', 'أمراض مزمنة'], meds: ['Medicines', 'أدوية'], notes: ['Notes', 'ملاحظات'],
       contact: ['Emergency contacts', 'عيلته في الطوارئ'],
       call: function (n) { return 'Call ' + n; }, callNumber: 'Call the number', amb: 'Call ambulance (Egypt 123)',
@@ -165,7 +167,10 @@
   if (name) show($('name'), name);
   var year = Number(data.y);
   var now = new Date().getFullYear();
-  if (year >= 1900 && year <= now) show($('age'), t.age(now - year) + ' (' + year + ')');
+  var ageParts = [];
+  if (year >= 1900 && year <= now) ageParts.push(t.age(now - year) + ' (' + year + ')');
+  if (data.s === 'm' || data.s === 'f') ageParts.push(t.sex[data.s]);
+  if (ageParts.length) show($('age'), ageParts.join(' · '));
   addRow(t.allergies, items(data.a, ALLERGIES, li), true);
   addRow(t.conditions, items(data.c, CONDITIONS, li), false);
   addRow(t.meds, str(data.m, 300), false);
