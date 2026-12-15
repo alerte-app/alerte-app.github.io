@@ -29,10 +29,11 @@
   "url": "https://alerteapp.com/",
   "description": "The emergency app every phone should have: a live outage and incident map from your neighbours, the nearest hospital and police station and every emergency number in one tap, Arrive Safe so your family knows you arrived safely, and an emergency medical card.",
   "applicationCategory": "UtilitiesApplication",
-  "operatingSystem": "iOS",
+  "operatingSystem": "iOS, Android",
   "inLanguage": ["ar", "en"],
   "image": "https://alerteapp.com/assets/icon-512.png",
   "downloadUrl": "https://apps.apple.com/app/id6837325481",
+  "installUrl": ["https://apps.apple.com/app/id6837325481", "https://play.google.com/store/apps/details?id=com.alerte.outagemap"],
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "publisher": { "@type": "Organization", "name": "Alerte", "url": "https://alerteapp.com/", "email": "support@alerteapp.com" }
 }
@@ -432,7 +433,7 @@
 
 <script>
   // Flip to true once the app is in production on Google Play.
-  var PLAY_LIVE = false;
+  var PLAY_LIVE = true;
 
   var root = document.documentElement;
   var tpl = document.getElementById('stores-tpl');
